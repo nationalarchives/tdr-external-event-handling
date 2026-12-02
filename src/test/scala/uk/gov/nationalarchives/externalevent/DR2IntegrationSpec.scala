@@ -8,7 +8,7 @@ import com.github.tomakehurst.wiremock.client.WireMock._
 import com.amazonaws.services.lambda.runtime.LambdaLogger
 import com.amazonaws.services.lambda.runtime.logging.LogLevel
 import com.typesafe.config.ConfigFactory
-import org.mockito.MockitoSugar.{mock, verify}
+import org.mockito.MockitoSugar.{mock, verify, when}
 import org.mockito.ArgumentMatchers.{contains, eq => eqTo}
 
 import java.util.UUID
@@ -112,27 +112,16 @@ class DR2IntegrationSpec extends ExternalServicesSpec with Matchers {
     }
   }
 
-  "DR2EventHandler" should "pass alternative tags when a DR2 Message has an unrecognised message type" in {
-    val files = List(file1UUID, file2UUID, file3UUID)
-    mockS3ListResponse(prefix = prefixUUID, files = List(file1UUID, file2UUID, file3UUID))
-    mockS3GetTaggingResponse()
-    mockS3PutResponse()
-    authOk()
-    graphqlOkJson()
+  "DR2EventHandler" should "warn and perform no external work for an unsupported message type" in {
+    val logger = mock[LambdaLogger]
 
-    val ev = runEventHandler(incorrectDR2MessageType)
+    val ev = runEventHandler(incorrectDR2MessageType, updateFileStatus = true, logger = logger)
 
-    wiremockS3.verify(
-      putRequestedFor(urlMatching(s"/${ev.assetId}.metadata\\?tagging"))
-        .withRequestBody(equalToXml(unrecognisedPutTagsRequestXml(ev.messageType)))
-    )
-
-    files.foreach { file =>
-      wiremockS3.verify(
-        putRequestedFor(urlMatching(s"/${ev.assetId}/$file\\?tagging"))
-          .withRequestBody(equalToXml(unrecognisedPutTagsRequestXml(ev.messageType)))
-      )
-    }
+    wiremockS3.getAllServeEvents.asScala should be(empty)
+    wiremockGraphql.getAllServeEvents.asScala should be(empty)
+    wiremockAuth.getAllServeEvents.asScala should be(empty)
+    wiremockSsm.getAllServeEvents.asScala should be(empty)
+    verify(logger).log(contains(s"unsupported DR2 message type ${ev.messageType} for asset ${ev.assetId}"), eqTo(LogLevel.WARN))
   }
 
   "DR2EventHandler" should "send file status updates to the API for asset" in {
@@ -175,8 +164,10 @@ class DR2IntegrationSpec extends ExternalServicesSpec with Matchers {
       files.foreach { file =>
         val dirtyKeys = source match {
           case Some(value) =>
-            val key = s"$userId/$consignmentId/$value/metadata/${matchIds(file)}"
-            List(key, s"$key.metadata")
+            List(
+              s"$userId/$consignmentId/$value/record/${matchIds(file)}",
+              s"$userId/$consignmentId/$value/metadata/${matchIds(file)}.metadata"
+            )
           case None => List(s"$userId/$consignmentId/$file")
         }
         val targets = dirtyKeys.map(dirtyBucket -> _) ++ List(cleanBucket -> s"$consignmentId/$file", quarantineBucket -> s"$consignmentId/$file")
@@ -252,15 +243,60 @@ class DR2IntegrationSpec extends ExternalServicesSpec with Matchers {
     }
   }
 
-  "DR2EventHandler" should "not tag upstream objects for an unrecognised message type even when context is available" in {
+  "Lambda" should "continue processing ingest-complete messages after an unsupported DR2 message" in {
     mockS3ListResponse(prefixUUID, List(file1UUID))
-    mockS3GetTaggingResponse(contextTags)
+    mockS3GetTaggingResponse()
     mockS3PutResponse()
+    authOk()
+    graphqlOkJson()
 
-    runEventHandler(incorrectDR2MessageType)
+    new Lambda().handleRequest(getSQSEvent(List(incorrectDR2MessageType, standardDR2Message)), mockContext)
 
     wiremockS3.verify(2, putRequestedFor(urlMatching(".*\\?tagging")).withHeader("Host", equalTo(s"$exportBucket.localhost:8003")))
     wiremockS3.verify(2, putRequestedFor(urlMatching(".*\\?tagging")))
+    wiremockGraphql.getAllServeEvents.asScala.count(_.getRequest.getBodyAsString.contains("addMultipleFileStatuses")) should be(1)
+  }
+
+  "Lambda" should "log malformed messages with their IDs and continue processing the batch" in {
+    val logger = mock[LambdaLogger]
+    val context = mockContext
+    when(context.getLogger).thenReturn(logger)
+    val event = getSQSEvent(List(notJSON, standardDR2Message))
+    event.getRecords.get(0).setMessageId("malformed-message")
+    mockS3ListResponse(prefixUUID, List(file1UUID))
+    mockS3GetTaggingResponse()
+    mockS3PutResponse()
+    authOk()
+    graphqlOkJson()
+
+    new Lambda().handleRequest(event, context)
+
+    verify(logger).log(contains("Failed to decode SQS message malformed-message:"), eqTo(LogLevel.ERROR))
+    wiremockS3.verify(2, putRequestedFor(urlMatching(".*\\?tagging")))
+    wiremockGraphql.getAllServeEvents.asScala.count(_.getRequest.getBodyAsString.contains("addMultipleFileStatuses")) should be(1)
+  }
+
+  for (operation <- List("GET", "PUT")) {
+    "DR2EventHandler" should s"skip record follow-up work when export tagging fails during $operation" in {
+      val logger = mock[LambdaLogger]
+      mockS3ListResponse(prefixUUID, List(file1UUID))
+      mockS3GetTaggingResponse(contextTags)
+      mockS3PutResponse()
+      wiremockS3.stubFor(
+        request(operation, urlEqualTo(s"/$prefixUUID/$file1UUID?tagging"))
+          .withHeader("Host", equalTo(s"$exportBucket.localhost:8003"))
+          .willReturn(aResponse().withStatus(403).withHeader("Content-Type", "application/xml").withBody("<Error><Code>AccessDenied</Code></Error>"))
+      )
+
+      runEventHandler(standardDR2Message, updateFileStatus = true, logger = logger)
+
+      List(dirtyBucket, cleanBucket, quarantineBucket).foreach { bucket =>
+        wiremockS3.verify(0, putRequestedFor(urlMatching(".*\\?tagging")).withHeader("Host", equalTo(s"$bucket.localhost:8003")))
+      }
+      wiremockGraphql.getAllServeEvents.asScala should be(empty)
+      wiremockS3.verify(1, putRequestedFor(urlEqualTo(s"/$prefixUUID.metadata?tagging")))
+      verify(logger).log(contains(s"Error adding tags to s3://$exportBucket/$prefixUUID/$file1UUID"), eqTo(LogLevel.ERROR))
+    }
   }
 
   for (
