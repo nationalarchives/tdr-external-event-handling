@@ -8,6 +8,7 @@ import com.github.tomakehurst.wiremock.client.WireMock._
 import com.amazonaws.services.lambda.runtime.LambdaLogger
 import com.amazonaws.services.lambda.runtime.logging.LogLevel
 import com.typesafe.config.ConfigFactory
+import org.mockito.Mockito.never
 import org.mockito.MockitoSugar.{mock, verify, when}
 import org.mockito.ArgumentMatchers.{contains, eq => eqTo}
 
@@ -296,6 +297,37 @@ class DR2IntegrationSpec extends ExternalServicesSpec with Matchers {
       wiremockGraphql.getAllServeEvents.asScala should be(empty)
       wiremockS3.verify(1, putRequestedFor(urlEqualTo(s"/$prefixUUID.metadata?tagging")))
       verify(logger).log(contains(s"Error adding tags to s3://$exportBucket/$prefixUUID/$file1UUID"), eqTo(LogLevel.ERROR))
+    }
+  }
+
+  for (
+    (status, code, isMissing) <- List((404, "NoSuchKey", true), (403, "AccessDenied", false), (404, "NoSuchBucket", false));
+    operation <- List("GET", "PUT")
+  ) {
+    "DR2EventHandler" should s"handle quarantine $code from $operation without affecting other copies" in {
+      val logger = mock[LambdaLogger]
+      mockS3ListResponse(prefixUUID, List(file1UUID))
+      mockS3GetTaggingResponse()
+      mockS3GetTaggingResponse(contextTags, Some(exportBucket))
+      mockS3PutResponse()
+      wiremockS3.stubFor(
+        request(operation, urlMatching(".*\\?tagging"))
+          .withHeader("Host", equalTo(s"$quarantineBucket.localhost:8003"))
+          .willReturn(aResponse().withStatus(status).withHeader("Content-Type", "application/xml").withBody(s"<Error><Code>$code</Code></Error>"))
+      )
+
+      runEventHandler(standardDR2Message, logger = logger)
+
+      List(dirtyBucket -> s"$userId/$consignmentId/$file1UUID", cleanBucket -> s"$consignmentId/$file1UUID").foreach {
+        case (bucket, key) =>
+          wiremockS3.verify(
+            putRequestedFor(urlEqualTo(s"/$key?tagging")).withHeader("Host", equalTo(s"$bucket.localhost:8003"))
+          )
+      }
+      val quarantineLocation = s"s3://$quarantineBucket/$consignmentId/$file1UUID"
+      verify(logger, never()).log(contains(quarantineLocation), eqTo(LogLevel.WARN))
+      if (isMissing) verify(logger, never()).log(contains(quarantineLocation), eqTo(LogLevel.ERROR))
+      else verify(logger).log(contains(quarantineLocation), eqTo(LogLevel.ERROR))
     }
   }
 

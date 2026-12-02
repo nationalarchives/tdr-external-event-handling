@@ -68,7 +68,10 @@ object DR2EventHandler {
             logger.log(s"Skipping dirty bucket tagging for $exportKey: missing ${contextTagNames.uploadMatchId} tag", LogLevel.WARN)
           }
           plan.targets.foreach { target =>
-            objectTagger.addTags(target.bucket, target.key, ingestTags, MissingObjectPolicy.WarnAndSkip)
+            val policy =
+              if (target.bucket == upstreamBuckets.quarantine) MissingObjectPolicy.SkipSilently
+              else MissingObjectPolicy.WarnAndSkip
+            objectTagger.addTags(target.bucket, target.key, ingestTags, policy)
           }
         case Left(reason) =>
           logger.log(s"Skipping upstream tagging for $exportKey: $reason", LogLevel.WARN)

@@ -25,7 +25,7 @@ On `preserve.digital.asset.ingest.complete`, the handler adds `PreserveDigitalAs
 
 Bucket defaults target integration; set all three variables for the deployed environment. The contextual tag names default to `ConsignmentId`, `UserId`, `AssetSource`, and `UploadMatchId` and can be overridden with `CONSIGNMENT_ID_TAG`, `USER_ID_TAG`, `ASSET_SOURCE_TAG`, and `UPLOAD_MATCH_ID_TAG`, matching the consignment export configuration.
 
-Missing or empty consignment/user tags cause a warning and skip upstream tagging for that record; export tagging and file-status updates continue. An absent upstream object (`NoSuchKey`) is logged as a warning. Other upstream S3 errors are logged as errors, and processing continues with the remaining copies. These logged failures do not trigger SQS retries.
+Missing or empty consignment/user tags cause a warning and skip upstream tagging for that record; export tagging and file-status updates continue. An absent dirty or clean object (`NoSuchKey`) is logged as a warning; an absent quarantine object is silently skipped. Other upstream S3 errors are logged as errors, and processing continues with the remaining copies. These logged failures do not trigger SQS retries.
 
 When `AssetSource` is present, the handler uses SharePoint dirty keys with the literal `record` segment for digital objects and `metadata` segment for sidecars. A missing or empty `UploadMatchId` warns and skips only the dirty targets; clean/quarantine tagging and file-status updates continue. The file ID is never substituted for a missing match ID.
 
