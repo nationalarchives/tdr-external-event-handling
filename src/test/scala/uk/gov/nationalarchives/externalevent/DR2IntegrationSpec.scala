@@ -166,8 +166,8 @@ class DR2IntegrationSpec extends ExternalServicesSpec with Matchers {
         val dirtyKeys = source match {
           case Some(value) =>
             List(
-              s"$userId/$consignmentId/$value/record/${matchIds(file)}",
-              s"$userId/$consignmentId/$value/metadata/${matchIds(file)}.metadata"
+              s"$userId/$value/$consignmentId/records/${matchIds(file)}",
+              s"$userId/$value/$consignmentId/metadata/${matchIds(file)}.metadata"
             )
           case None => List(s"$userId/$consignmentId/$file")
         }

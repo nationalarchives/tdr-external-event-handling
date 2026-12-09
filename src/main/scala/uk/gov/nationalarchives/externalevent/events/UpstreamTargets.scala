@@ -1,5 +1,7 @@
 package uk.gov.nationalarchives.externalevent.events
 
+import uk.gov.nationalarchives.tdr.common.utils.objectkeycontext.ObjectCategories.{Metadata, Records}
+
 object UpstreamTargets {
   case class ContextTagNames(consignmentId: String, userId: String, assetSource: String, uploadMatchId: String)
   case class Buckets(dirty: String, clean: String, quarantine: String)
@@ -23,8 +25,8 @@ object UpstreamTargets {
       case (None, _) => List(s"$user/$consignment/$fileId")
       case (Some(assetSource), Some(uploadMatchId)) =>
         List(
-          s"$user/$consignment/$assetSource/metadata/$uploadMatchId.metadata",
-          s"$user/$consignment/$assetSource/record/$uploadMatchId"
+          s"$user/$assetSource/$consignment/${Metadata.id}/$uploadMatchId.metadata",
+          s"$user/$assetSource/$consignment/${Records.id}/$uploadMatchId"
         )
       case (Some(_), None) => Nil
     }

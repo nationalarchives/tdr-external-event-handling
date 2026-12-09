@@ -27,8 +27,8 @@ class UpstreamTargetsSpec extends AnyFlatSpec with Matchers {
     UpstreamTargets.build(context, "file", buckets) should be(
       TargetPlan(
         List(
-          TagTarget("dirty", "user/consignment/SharePoint/metadata/upload-match.metadata"),
-          TagTarget("dirty", "user/consignment/SharePoint/record/upload-match"),
+          TagTarget("dirty", "user/SharePoint/consignment/metadata/upload-match.metadata"),
+          TagTarget("dirty", "user/SharePoint/consignment/records/upload-match"),
           TagTarget("clean", "consignment/file"),
           TagTarget("quarantine", "consignment/file")
         ),
