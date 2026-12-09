@@ -35,8 +35,6 @@ When `AssetSource` is present, the handler uses SharePoint dirty keys with the l
 
 Each exported record triggers tagging of both its SharePoint dirty digital object and dirty metadata sidecar. Processing the exported sidecar itself only tags that export object, avoiding duplicate upstream processing. Ordinary uploads have no dirty sidecar target. BagIt packages in `tdr-consignment-export-{env}` are excluded (TDRD-1758).
 
-Consignment export must be configured to add the `UploadMatchId` tag before SharePoint records are exported. Updating the exporter does not add the tag to objects that were already exported; those without it would need the tag added separately for their dirty copies to be tagged.
-
 ### S3 permissions
 
 The Lambda role needs `s3:GetObjectTagging` and `s3:PutObjectTagging` on objects in all three upstream buckets, in addition to its existing export permissions. The corresponding environment variables and permissions are configured in `tdr-terraform-environments/root_external_event_handling.tf` and `templates/iam_policy/external_event_handler_lambda_policy.json.tpl`. Contextual tagging must also be enabled in consignment export (`BLOCK_ADD_CONTEXT_TAGGING=false`) for upstream tagging to work.
