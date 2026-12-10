@@ -20,11 +20,12 @@ object Dependencies {
   lazy val typesafe = "com.typesafe" % "config" % "1.4.10"
   lazy val slf4jSimple = "org.slf4j" % "slf4j-simple" % "2.0.20"
   lazy val scalaTest = "org.scalatest" %% "scalatest" % "3.2.20"
-  lazy val wiremock = "com.github.tomakehurst" % "wiremock" % "3.0.1"
+  lazy val wiremock = "org.wiremock" % "wiremock" % "3.13.2"
   lazy val mockitoScala = "org.mockito" %% "mockito-scala" % mockitoScalaVersion
   lazy val mockitoScalaTest = "org.mockito" %% "mockito-scala-scalatest" % mockitoScalaVersion
   lazy val tdrObjectKeyContext = "uk.gov.nationalarchives" %% "tdr-object-key-context" % "0.0.59"
   lazy val bcprov = "org.bouncycastle" % "bcprov-jdk18on" % bouncyCastleVersion
   lazy val bcpkix = "org.bouncycastle" % "bcpkix-jdk18on" % bouncyCastleVersion
+  lazy val nettyHandler = "io.netty" % "netty-handler" % "4.1.140.Final"
   lazy val bcutil = "org.bouncycastle" % "bcutil-jdk18on" % bouncyCastleVersion
 }

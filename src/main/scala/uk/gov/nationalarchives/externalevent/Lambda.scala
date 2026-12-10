@@ -23,9 +23,11 @@ class Lambda extends RequestHandler[SQSEvent, Unit] {
     val sqsMessages: Seq[SQSMessage] = event.getRecords.asScala.toList
     sqsMessages.foreach(message => {
       if (debug) logger.log(s"Incoming message: ${message.getBody}", LogLevel.INFO)
-      decode[IncomingEvent](message.getBody).foreach {
-        case dr2Event: DR2EventDecoder.DR2Event => DR2EventHandler.handleEvent(dr2Event)(logger)
-        case _                                  => logger.log("Unrecognised event type", LogLevel.WARN) // TODO Throw unrecognised event error
+      decode[IncomingEvent](message.getBody) match {
+        case Right(dr2Event: DR2EventDecoder.DR2Event) => DR2EventHandler.handleEvent(dr2Event)(logger)
+        case Right(_) => logger.log(s"Unrecognised event type for SQS message ${message.getMessageId}", LogLevel.WARN)
+        case Left(error) =>
+          logger.log(s"Failed to decode SQS message ${message.getMessageId}: ${error.getMessage}", LogLevel.ERROR)
       }
     })
   }
