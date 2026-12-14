@@ -17,19 +17,19 @@ class EventDecoderSpec extends AnyFlatSpec with Matchers {
   "A DR2 Event" should "be decoded from a standard message" in {
     val decoded = decode[IncomingEvent](sqsMessage(standardDR2Message).getBody).toOption
     decoded should not be empty
-    decoded.get shouldBe a[DR2EventDecoder.DR2Event]
+    decoded.get shouldBe DR2EventDecoder.IngestComplete(prefixUUID)
   }
 
   "A DR2 Event" should "be decoded when message has extra content" in {
     val decoded = decode[IncomingEvent](sqsMessage(nonStandardDR2Message).getBody).toOption
     decoded should not be empty
-    decoded.get shouldBe a[DR2EventDecoder.DR2Event]
+    decoded.get shouldBe DR2EventDecoder.IngestComplete(prefixUUID)
   }
 
   "A DR2 Event" should "be decoded when message type has unrecognised content " in {
     val decoded = decode[IncomingEvent](sqsMessage(incorrectDR2MessageType).getBody).toOption
     decoded should not be empty
-    decoded.get shouldBe a[DR2EventDecoder.DR2Event]
+    decoded.get shouldBe DR2EventDecoder.UnsupportedDR2Message("preserve.digital.asset.ingest.success", prefixUUID)
   }
 
   "A DR2 Event" should "not be decoded when message content has incorrect keys" in {
