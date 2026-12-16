@@ -26,6 +26,6 @@ object Dependencies {
   lazy val tdrObjectKeyContext = "uk.gov.nationalarchives" %% "tdr-object-key-context" % "0.0.63"
   lazy val bcprov = "org.bouncycastle" % "bcprov-jdk18on" % bouncyCastleVersion
   lazy val bcpkix = "org.bouncycastle" % "bcpkix-jdk18on" % bouncyCastleVersion
-  lazy val nettyHandler = "io.netty" % "netty-handler" % "4.1.140.Final"
+  lazy val nettyHandler = "io.netty" % "netty-handler" % "4.1.142.Final"
   lazy val bcutil = "org.bouncycastle" % "bcutil-jdk18on" % bouncyCastleVersion
 }
