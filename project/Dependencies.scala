@@ -20,7 +20,7 @@ object Dependencies {
   lazy val typesafe = "com.typesafe" % "config" % "1.4.10"
   lazy val slf4jSimple = "org.slf4j" % "slf4j-simple" % "2.0.20"
   lazy val scalaTest = "org.scalatest" %% "scalatest" % "3.2.20"
-  lazy val wiremock = "org.wiremock" % "wiremock" % "3.13.2"
+  lazy val wiremock = "org.wiremock" % "wiremock" % "3.13.3"
   lazy val mockitoScala = "org.mockito" %% "mockito-scala" % mockitoScalaVersion
   lazy val mockitoScalaTest = "org.mockito" %% "mockito-scala-scalatest" % mockitoScalaVersion
   lazy val tdrObjectKeyContext = "uk.gov.nationalarchives" %% "tdr-object-key-context" % "0.0.63"
